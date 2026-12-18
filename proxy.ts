@@ -25,12 +25,13 @@ export default withAuth(
     const path = req.nextUrl.pathname;
 
     // If no token, NextAuth will redirect to login automatically
-    if (!token) {
+    if (!token || typeof token.role !== "string" ||
+        !["ADMIN", "LANDLORD", "TENANT"].includes(token.role)) {
       return NextResponse.redirect(new URL('/login', req.url));
     }
 
     // Role-based access control
-    const role = token.role as string;
+    const role = token.role;
 
     const dashboardPath =
       role === 'ADMIN'

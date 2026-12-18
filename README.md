@@ -1,261 +1,74 @@
-# HouseSea
+# HouseSea | Web Application Security Assessment
 
-HouseSea is a web-based rental property management platform for landlords, tenants, and administrators. The application centralizes building operations, room occupancy, tenant onboarding, contracts, billing, maintenance requests, community communication, analytics, and subscription payments in a single Next.js application.
+[![Security regression checks](https://github.com/HVietHub/Motel-Manager-Platform/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/HVietHub/Motel-Manager-Platform/actions/workflows/security.yml)
 
-## Overview
+[Assessment report](docs/SECURITY-ASSESSMENT-EN.md) · [Control mapping](docs/SECURITY-CONTROLS-EN.md) · [Test suites](tests/) · [Vietnamese write-up](docs/SECURITY-WRITEUP.vi.md)
 
-The platform is designed for rental businesses that need a structured workflow from property setup to monthly operations:
+HouseSea is a rental management application for landlords, tenants and administrators. I used it to investigate a public Git exposure, document its impact and turn remediation decisions into repeatable security tests.
 
-- Landlords manage buildings, rooms, tenants, contracts, invoices, notifications, maintenance requests, and reports.
-- Tenants access room information, contracts, invoices, notifications, maintenance requests, and community posts.
-- Administrators monitor users and platform-level activity.
-- Subscription payments are integrated through PayOS.
-- Data is stored in PostgreSQL and accessed through Prisma ORM.
+**Scope** — Source review, Git history analysis, configuration hardening and isolated regression testing. The assessment did not include live exploitation or authenticated testing against production.
 
-## Core Features
+## Case study — Sensitive data in Git history
 
-### Landlord workspace
+I found credentials, a development database and workstation paths in repository history. The database contained five account records, one contract and one invoice. Whether those records represented real people remains unconfirmed.
 
-- Dashboard with operational metrics.
-- Building and room management.
-- Building-level electricity pricing and configurable water billing:
-  - fixed monthly water fee;
-  - metered water billing by cubic meter.
-- Monthly surcharges per building, such as parking, trash, internet, elevator, or shared cleaning fees.
-- Tenant management with invitation and room assignment workflows.
-- Contract management, including contract file upload.
-- Invoice creation and payment tracking.
-- Maintenance request tracking and status updates.
-- Broadcast notifications to tenants.
-- Community posts scoped to a landlord's tenant network.
-- Reports, analytics, trends, predictions, and recommendations.
-- Subscription plan purchase flow through PayOS.
+I rewrote the three published branches, removed generated files and database snapshots, replaced embedded demo passwords with environment variables and added checks to prevent selected private files from re-entering Git.
 
-### Tenant workspace
+| Finding | Priority | Verification and status |
+|---|---|---|
+| HS-01 · Exposed credentials | Urgent | **Open.** The cleaned repository passed configuration checks. Provider-side revocation and session review still require evidence. |
+| HS-02 · Published database snapshot | High | **Open.** The snapshot was removed from the rewritten branches. Data classification and follow-up on residual copies remain pending. |
+| HS-03 · Workstation paths in generated files | Low | **Remediated in the rewritten branches.** A follow-up scan no longer matched the previously observed path pattern. |
 
-- Personal dashboard.
-- Room and building information.
-- Contract access.
-- Monthly invoice tracking.
-- Notification center.
-- Maintenance request submission.
-- Community feed participation.
-- Profile management.
+The key distinction was between removing a secret from Git and revoking it at the provider. I tracked those as separate actions in the [finding closure criteria](docs/SECURITY-ASSESSMENT-EN.md#3-findings-and-closure-criteria).
 
-### Admin workspace
+## Security standards in practice
 
-- Admin dashboard.
-- User management.
-- Platform analytics endpoints.
+| Framework | How I applied it | Evidence |
+|---|---|---|
+| OWASP Top 10:2025 | Classified findings and recorded evidence gaps across all ten web risk categories. | [Risk coverage](docs/SECURITY-ASSESSMENT-EN.md#4-owasp-top-10-coverage) |
+| OWASP ASVS 5.0.0 | Mapped selected verification objectives to ASVS chapters covering authorization, configuration, authentication and error handling. | [Chapter mapping](docs/SECURITY-CONTROLS-EN.md#owasp-web-risk-and-verification-mapping) |
+| OWASP WSTG 4.2 | Defined staging test objectives and the evidence needed to assess sessions, access control and billing logic. Execution remains pending. | [Verification plan](docs/SECURITY-CONTROLS-EN.md#owasp-wstg-verification-register) |
+| OWASP API Security Top 10:2023 | Catalogued 49 API route files, automated inventory checks and defined acceptance criteria for all ten API risk categories. | [API register](docs/SECURITY-CONTROLS-EN.md#owasp-api-security-top-10) |
+| NIST CSF 2.0 | Mapped incident response and recovery tasks to the six functions and proposed owners for outstanding actions. | [Governance plan](docs/SECURITY-CONTROLS-EN.md#nist-governance) |
+| NIST SSDF 1.1 | Added automated regression checks, pinned GitHub Actions revisions and documented remediation follow-up. | [Development practices](docs/SECURITY-CONTROLS-EN.md#secure-development-practices) |
 
-## Technology Stack
+These mappings describe assessment coverage. They do not establish an ASVS assurance level or formal compliance.
 
-- Framework: Next.js 16 with App Router
-- Language: TypeScript
-- UI: React 19, Tailwind CSS, Radix UI primitives, Lucide icons
-- Forms and validation: React Hook Form, Zod
-- Authentication: NextAuth.js
-- Database: PostgreSQL
-- ORM: Prisma
-- Payments: PayOS
-- AI integration: Google Generative AI
-- Storage integration: Supabase and Supabase S3-compatible storage
-- Testing: Jest
-- Deployment: Vercel
+## What the tests demonstrate
 
-## Project Structure
+**14 tests passed** in the [recorded GitHub Actions run](https://github.com/HVietHub/Motel-Manager-Platform/actions/runs/50207434158). The initial report covers eight tests. The follow-up added six.
 
-```text
-.
-├── app/
-│   ├── admin/                 # Admin pages
-│   ├── api/                   # Route handlers for application APIs
-│   ├── landlord/              # Landlord dashboard and management pages
-│   ├── tenant/                # Tenant dashboard and self-service pages
-│   ├── community/             # Community post detail pages
-│   ├── login/                 # Authentication entry point
-│   └── register/              # Registration flow
-├── components/
-│   ├── forms/                 # Reusable form components
-│   ├── layout/                # Layout components
-│   └── ui/                    # Shared UI primitives
-├── hooks/                     # Client-side React hooks
-├── lib/
-│   ├── constants/             # Application constants and plan limits
-│   ├── services/              # Domain services and business logic
-│   ├── supabase/              # Supabase integration helpers
-│   ├── prisma.ts              # Prisma client singleton
-│   └── payos.ts               # PayOS client factory
-├── prisma/
-│   ├── schema.prisma          # Database schema
-│   └── seed.ts                # Optional seed script
-├── public/                    # Static assets
-├── tests/                     # Test suites
-├── vercel.json                # Vercel deployment configuration
-└── package.json
-```
+| Tests | Control | Evidence |
+|---:|---|---|
+| 8 | Git exclusions, environment template defaults, password validation and five conditions that stop destructive demo seeding | [Repository and seed tests](tests/security.test.cjs) |
+| 3 | Dashboard decisions for administrators, landlords and tenants, including missing or malformed roles | [Role tests](tests/controls.test.cjs) · [Access policy](proxy.ts) |
+| 1 | Browser security headers and private API cache directives | [Next.js configuration](next.config.ts) |
+| 1 | Changes to the tracked API route list | [Route inventory](tests/api-routes.txt) |
+| 1 | SHA-512 integrity metadata format for npm registry entries | [Control tests](tests/controls.test.cjs) |
 
-## Domain Model
+**Next verification priority — tenant isolation.** The dashboard tests simulate authentication and check navigation decisions. They cannot establish whether a landlord can access only their own rental records. The next assessment should verify record-level permissions using two independent landlords and synthetic tenant data in isolated staging.
 
-The Prisma schema models the main rental-management workflow:
+### Reproduce the checks
 
-- `User`: shared authentication identity for landlords and tenants.
-- `Landlord`: rental business owner profile and subscription plan.
-- `Tenant`: tenant profile, invitation state, assigned room, invoices, contracts, and maintenance requests.
-- `Building`: property grouping with utility pricing and water billing mode.
-- `BuildingSurcharge`: recurring building-level monthly fees.
-- `Room`: room-level rental information and occupancy status.
-- `Contract`: rental contract metadata and uploaded file information.
-- `Invoice`: monthly billing record for rent, electricity, water, services, and other charges.
-- `MaintenanceRequest`: repair or support requests from tenants.
-- `Notification`: tenant notifications from landlords.
-- `Post`, `Like`, `Comment`, `Share`: scoped community feed.
-- `SubscriptionPayment`: PayOS subscription payment tracking.
-- `AnalyticsCache` and `AnalyticsAuditLog`: analytics caching and audit records.
+Use Node.js 24, npm and Git in a fresh clone. The tests use synthetic inputs and a simulated Prisma client. They require no production credentials or database connection.
 
-## Environment Variables
+~~~sh
+npm ci --ignore-scripts --no-audit --no-fund
+node --test tests/security.test.cjs tests/controls.test.cjs
+~~~
 
-Create a `.env` file from `.env.example` and provide the required values for your environment.
+The [security workflow](.github/workflows/security.yml) runs the same checks on pushes and pull requests.
 
-Required groups:
+## Application stack
 
-```env
-DATABASE_URL="postgresql://..."
-DIRECT_URL="postgresql://..."
+| Layer | Technology |
+|---|---|
+| Hosting | [Vercel](https://motel-manager-platform.vercel.app/) |
+| Application | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Identity | NextAuth.js with administrator, landlord and tenant roles |
+| Database | PostgreSQL on Supabase, accessed through Prisma ORM |
+| Storage | Supabase Storage with S3-compatible access |
+| Security automation | Node.js test runner, GitHub Actions |
 
-NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="..."
-
-GEMINI_API_KEY="..."
-
-PAYOS_CLIENT_ID="..."
-PAYOS_API_KEY="..."
-PAYOS_CHECKSUM_KEY="..."
-
-NEXT_PUBLIC_SUPABASE_URL="..."
-NEXT_PUBLIC_SUPABASE_ANON_KEY="..."
-SUPABASE_SERVICE_ROLE_KEY="..."
-SUPABASE_PUBLISHABLE_KEY="..."
-SUPABASE_SECRET_KEY="..."
-
-SUPABASE_S3_ACCESS_KEY_ID="..."
-SUPABASE_S3_SECRET_ACCESS_KEY="..."
-SUPABASE_S3_ENDPOINT="..."
-SUPABASE_S3_REGION="..."
-```
-
-Do not commit real environment values to source control.
-
-## Local Development
-
-### Prerequisites
-
-- Node.js compatible with the project dependencies.
-- npm.
-- PostgreSQL database.
-- PayOS credentials if testing subscription payments.
-- Supabase credentials if testing storage or related integrations.
-
-### Install dependencies
-
-```bash
-npm install
-```
-
-### Generate Prisma Client
-
-```bash
-npx prisma generate
-```
-
-### Sync database schema
-
-For local development or controlled environments:
-
-```bash
-npx prisma db push
-```
-
-### Run the development server
-
-```bash
-npm run dev
-```
-
-Open the application at:
-
-```text
-http://localhost:3000
-```
-
-## Available Scripts
-
-```bash
-npm run dev            # Start the Next.js development server
-npm run build          # Build the production application
-npm run start          # Start the production server
-npm run lint           # Run ESLint
-npm run test           # Run Jest tests
-npm run test:watch     # Run Jest in watch mode
-npm run test:coverage  # Generate Jest coverage report
-npm run vercel-build   # Generate Prisma Client and build for Vercel
-```
-
-Useful Prisma commands:
-
-```bash
-npx prisma generate    # Generate Prisma Client
-npx prisma db push     # Push schema changes to the configured database
-npx prisma studio      # Inspect and edit database records locally
-```
-
-## Deployment
-
-The project is configured for Vercel deployment.
-
-`vercel.json` defines:
-
-```json
-{
-  "framework": "nextjs",
-  "regions": ["sin1"]
-}
-```
-
-Recommended deployment checklist:
-
-1. Configure all required environment variables in Vercel.
-2. Ensure the production database schema is up to date with Prisma.
-3. Deploy to production.
-4. Verify PayOS checkout, webhook, and payment confirmation flows.
-5. Verify file upload and Supabase-related flows if enabled.
-
-Example production deployment using Vercel CLI:
-
-```bash
-npx vercel deploy --prod
-```
-
-## Quality Checks
-
-Before shipping changes, run:
-
-```bash
-npx tsc --noEmit
-npm run lint
-npm run test
-```
-
-If ESLint scans generated build output, remove generated folders such as `.next` from the working tree or ensure they are excluded by the ESLint configuration.
-
-## Security Notes
-
-- Keep all credentials in environment variables.
-- Never commit `.env` files or production secrets.
-- Treat PayOS, Supabase, database, and NextAuth secrets as sensitive values.
-- Validate all server-side inputs before database writes.
-- Use landlord and tenant ownership checks when accessing scoped resources.
-
-## License
-
-This project is private and proprietary unless a license is added explicitly.
+See the [deployment guide](DEPLOYMENT.md) for environment configuration and local demo data.

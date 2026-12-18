@@ -49,4 +49,16 @@ next-env.d.ts
 
 /lib/generated/prisma
 
-.vercel
+
+# Local tooling, private scripts and database exports
+.vscode/
+.kiro/
+.kombai/
+/quan-ly-nha-tro/
+/prisma/update-admin-password.ts
+*.sqlite*
+*.dump
+*.key
+*.p12
+*.pfx
+*.env.local
